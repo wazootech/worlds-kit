@@ -28,7 +28,8 @@ Family-wide rules live in the [wazootech workspace constitution](https://github.
   `unknown`.
 - `WorldsKitDataSource` methods resolve to `unknown`; callers narrow with
   `queryBindings` rather than passing a type argument.
-- Actions are pinned to commit SHAs, and Node comes from `.node-version`.
+- Actions are pinned to commit SHAs. `.node-version` is for local tools; each
+  workflow names the Node.js versions it uses.
 - `secret-scan.yml` (gitleaks) runs on every PR; `code-health.yml` fails on a file over 120 lines of code (300 for tests);
   files that were already over it are listed there with a ceiling that only
   shrinks. A `TODO`/`FIXME` without an issue link only warns. `CODEOWNERS` assigns review.
