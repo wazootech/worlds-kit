@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["src", "tests"]
+  "include": ["src", "tests", "scripts", "tsdown.config.ts"]
 }
