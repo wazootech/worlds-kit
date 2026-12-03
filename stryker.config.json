@@ -5,9 +5,15 @@
     "command": "bun test --bail tests/"
   },
   "coverageAnalysis": "off",
-  "mutate": ["src/**/*.ts", "src/**/*.tsx"],
-  "concurrency": 4,
-  "reporters": ["clear-text", "html", "json"],
+  "mutate": [
+    "src/**/*.ts",
+    "src/**/*.tsx"
+  ],
+  "concurrency": 2,
+  "reporters": [
+    "clear-text",
+    "html"
+  ],
   "thresholds": {
     "break": null
   }
