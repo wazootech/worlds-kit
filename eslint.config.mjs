@@ -5,7 +5,7 @@ export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    ignores: ["dist/**", "demo/**", "node_modules/**"],
+    ignores: ["dist/**", "demo/**", "node_modules/**", ".stryker-tmp/**"],
   },
   {
     rules: {

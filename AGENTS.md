@@ -24,6 +24,11 @@ Family-wide rules live in the [wazootech workspace constitution](https://github.
 
 - Before pushing, run `bun run ci` (prettier, eslint with `--max-warnings 0`,
   `tsc` over `src/` and `tests/`, tests, build, then the `demo/` typecheck).
+- `bun run mutation` finds gaps in the tests: Stryker changes the code in small ways
+  and lists every change that no test notices. It runs each week
+  ([`mutation.yml`](.github/workflows/mutation.yml)) and only reports. Locally, run
+  one file: `bun run mutation --mutate src/store.ts`. Some survivors behave
+  the same as the original, so don't write a test just to raise the score.
 - `@typescript-eslint/no-explicit-any` is an error; use real types or
   `unknown`.
 - `WorldsKitDataSource` methods resolve to `unknown`; callers narrow with
