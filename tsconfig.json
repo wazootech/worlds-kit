@@ -4,6 +4,8 @@
     "lib": ["DOM", "ES2022"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "baseUrl": ".",
+    "paths": { "@/*": ["./src/*"] },
     "jsx": "react-jsx",
     "strict": true,
     "declaration": true,
@@ -13,5 +15,5 @@
     "skipLibCheck": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["src", "demo/src", "demo/vite.config.ts", "tests"]
+  "include": ["src", "tests", "scripts", "tsdown.config.ts"]
 }

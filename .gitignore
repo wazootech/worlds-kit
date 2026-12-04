@@ -5,3 +5,8 @@ dist/
 !.env.example
 .DS_Store
 *.tsbuildinfo
+# npm pack output.
+*.tgz
+# Mutation tests.
+.stryker-tmp/
+reports/

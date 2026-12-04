@@ -1,30 +1,53 @@
 {
-  "name": "@wazoo/worlds-kit",
-  "version": "0.1.0",
-  "description": "A React component library for composing Worlds-backed interfaces with implicit persistence and master-detail selection.",
+  "name": "@wazootech/worlds-kit",
+  "version": "0.1.2",
+  "description": "React components for apps on Wazoo Worlds: lists, detail views and editable fields that load and save their own data.",
+  "keywords": [
+    "wazoo",
+    "worlds",
+    "react",
+    "components",
+    "knowledge-graph",
+    "rdf",
+    "sparql"
+  ],
+  "homepage": "https://github.com/wazootech/worlds-kit#readme",
+  "bugs": "https://github.com/wazootech/worlds-kit/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wazootech/worlds-kit.git"
+  },
+  "license": "MIT",
   "type": "module",
   "packageManager": "bun@1.4.4",
-  "workspaces": ["demo"],
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "demo"
+  ],
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "default": "./dist/index.js"
     }
   },
-  "files": [
-    "dist",
-    "README.md",
-    "LICENSE"
-  ],
   "scripts": {
-    "check": "tsc --noEmit -p tsconfig.library.json",
-    "format": "prettier \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" --write",
-    "format:check": "prettier \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" --check",
-    "lint": "eslint .",
-    "build": "tsc -p tsconfig.library.json",
+    "check": "tsc --noEmit -p tsconfig.json",
+    "format": "prettier \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"scripts/*\" tsdown.config.ts --write",
+    "format:check": "prettier \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"scripts/*\" tsdown.config.ts --check",
+    "lint": "eslint . --max-warnings 0",
+    "build": "tsdown",
     "test": "bun test tests/*.test.ts",
+    "check:package": "bun scripts/check-package.ts",
+    "mutation": "stryker run",
     "ci": "bun run format:check && bun run lint && bun run check && bun run test && bun run build"
   },
   "peerDependencies": {
@@ -33,6 +56,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.20.0",
+    "@stryker-mutator/core": "10.1.1",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
@@ -40,6 +64,7 @@
     "prettier": "^3.9.5",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "tsdown": "0.23.7",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.24.0"
   }

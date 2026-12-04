@@ -5,8 +5,7 @@
   <br /><br />
   <em>React composition library for building item-oriented interfaces on Worlds.</em>
   <br /><br />
-  <a href="https://jsr.io/@worlds/kit"><img src="https://jsr.io/badges/@worlds/kit" alt="JSR" /></a>
-  <a href="https://jsr.io/@worlds/kit/score"><img src="https://jsr.io/badges/@worlds/kit/score" alt="JSR Score" /></a>
+  <a href="https://www.npmjs.com/package/@wazootech/worlds-kit"><img src="https://img.shields.io/npm/v/%40wazootech%2Fworlds-kit" alt="npm" /></a>
   <a href="https://github.com/wazootech/worlds-kit"><img src="https://img.shields.io/badge/GitHub-black?logo=github" alt="GitHub" /></a>
   <a href="https://deepwiki.com/wazootech/worlds-kit"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
 </p>
@@ -27,48 +26,53 @@ A React composition library for building item-oriented interfaces on top of [Wor
 
 ## Install
 
+WorldsKit needs React 18 or newer.
+
 ### Package managers
 
 ```sh
-# Native JSR support
-deno add jsr:@worlds/kit
-pnpm add jsr:@worlds/kit  # pnpm 10.9+
-yarn add jsr:@worlds/kit  # Yarn 4.9+
-
-# JSR npm compatibility layer
-bunx jsr add @worlds/kit
-npx jsr add @worlds/kit
-pnpm dlx jsr add @worlds/kit  # older pnpm
-yarn dlx jsr add @worlds/kit  # earlier Yarn 4 releases
+npm install @wazootech/worlds-kit react react-dom             # Node.js 22 or newer
+pnpm add @wazootech/worlds-kit react react-dom                # pnpm
+yarn add @wazootech/worlds-kit react react-dom                # Yarn
+bun add @wazootech/worlds-kit react react-dom                 # Bun
+deno add npm:@wazootech/worlds-kit npm:react npm:react-dom    # Deno
 ```
+
+Deno waits a day before it installs a new release. To get one sooner, add `--minimum-dependency-age=0` to the command.
+
+Versions up to 0.1.1 were published on JSR as `@worlds/kit`. Only the name and the registry changed: every export is the same. The npm package is compiled, so it also loads in Node.js and Bun without a bundler.
 
 ### CDN (browser / no build step)
 
 [esm.sh](https://esm.sh) serves WorldsKit as an ES module for browsers without an install or build step.
 
 ```js
-import { createWorldsKitDataSource } from "https://esm.sh/jsr/@worlds/kit@0.1.0";
+import { createWorldsKitDataSource } from "https://esm.sh/@wazootech/worlds-kit@0.1.2";
 ```
 
-An import map lets you use the same package specifier as the quick start.
+To render components, use an import map, so that WorldsKit and your page share one copy of React. It also lets you use the same package names as the quick start.
 
 ```html
 <script type="importmap">
   {
     "imports": {
-      "@worlds/kit": "https://esm.sh/jsr/@worlds/kit@0.1.0"
+      "@wazootech/worlds-kit": "https://esm.sh/@wazootech/worlds-kit@0.1.2?external=react",
+      "react": "https://esm.sh/react@19.3.1",
+      "react/": "https://esm.sh/react@19.3.1/",
+      "react-dom/": "https://esm.sh/react-dom@19.3.1/"
     }
   }
 </script>
 <script type="module">
-  import { createWorldsKitDataSource } from "@worlds/kit";
+  import { createWorldsKitDataSource, WorldsKitApp } from "@wazootech/worlds-kit";
+  import { createRoot } from "react-dom/client";
 </script>
 ```
 
 ## Quick start
 
 ```tsx
-import { createWorldsKitDataSource, DatasetSortable, Detail, SimpleRow, Source, Title, Todo, WorldsKitApp } from "@worlds/kit";
+import { createWorldsKitDataSource, DatasetSortable, Detail, SimpleRow, Source, Title, Todo, WorldsKitApp } from "@wazootech/worlds-kit";
 
 const dataSource = createWorldsKitDataSource("https://your-worlds-endpoint.example");
 
@@ -106,13 +110,27 @@ The demo expects a Worlds-compatible HTTP endpoint in `VITE_WORLDS_ENDPOINT` and
 
 ```ts
 export type WorldsKitDataSource = {
-  query: <T = unknown>(sparql: string, options?: { signal?: AbortSignal }) => Promise<T>;
-  mutate: <T = unknown>(update: string, options?: { signal?: AbortSignal }) => Promise<T>;
-  subscribe?: <T = unknown>(sparql: string, onData: (data: T) => void, onError: (error: Error) => void) => () => void;
+  query: (sparql: string, options?: { signal?: AbortSignal }) => Promise<unknown>;
+  mutate: (update: string, options?: { signal?: AbortSignal }) => Promise<unknown>;
+  subscribe?: (sparql: string, onData: (data: unknown) => void, onError: (error: Error) => void) => () => void;
 };
 ```
 
 `subscribe` is optional. Without it, WorldsKit performs an initial query; with it, datasets and bound items can receive live result updates. This keeps the React library independent of a particular Worlds transport while making SPARQL the durable source of truth.
+
+## Development
+
+```sh
+bun install --frozen-lockfile --ignore-scripts
+bun run ci
+bun run check:package
+```
+
+`bun run ci` checks formatting, lints, type-checks, tests and builds. `bun run check:package` installs the built package in an empty project, then renders components with React 18 and 19 on Node.js, Bun and Deno, which must all be on your PATH.
+
+**Releases:** bump `version` in `package.json` in a pull request (a patch, unless the change breaks callers). Merging it to `main` publishes that version to npm. Merging without a new version publishes nothing. A version with a suffix, such as `0.2.0-rc.0`, goes to the `next` tag instead of `latest`.
+
+npm accepts the publish because this repository's `publish.yml` is the package's trusted publisher, so there is no npm token to store or rotate. After publishing, a second job installs the new version from npm and checks it. If only that job fails, re-run it on its own.
 
 ## Scope and limitations
 

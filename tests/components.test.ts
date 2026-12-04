@@ -2,16 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { SimpleRow, Todo } from "@/components";
 import {
   ItemProvider,
   WorldsKitApp,
   useParentItem,
   useSelectedItem,
   useWorldsKit,
-} from "../src/context";
-import { SimpleRow } from "../src/components/SimpleRow";
-import { Todo } from "../src/components/Todo";
-import type { WorldsKitDataSource } from "../src/types";
+} from "@/context";
+import type { WorldsKitDataSource } from "@/types";
 
 const mockDataSource: WorldsKitDataSource = {
   query: async () => ({ results: [] }),
@@ -38,15 +37,15 @@ test("ItemProvider passes item ID through context", () => {
   }
 
   const html = renderToStaticMarkup(
-    createElement(
-      WorldsKitApp,
-      { worldId: "test-world", dataSource: mockDataSource },
-      createElement(
+    createElement(WorldsKitApp, {
+      worldId: "test-world",
+      dataSource: mockDataSource,
+      children: createElement(
         ItemProvider,
         { value: "item-xyz" },
         createElement(Consumer),
       ),
-    ),
+    }),
   );
 
   assert.equal(capturedId, "item-xyz");
@@ -70,13 +69,13 @@ test("SimpleRow renders static and editable title markup", () => {
 
 test("Todo component composes Checkbox and TextField inside ItemProvider", () => {
   const html = renderToStaticMarkup(
-    createElement(
-      WorldsKitApp,
-      { worldId: "test-world", dataSource: mockDataSource },
-      createElement(Todo, {
+    createElement(WorldsKitApp, {
+      worldId: "test-world",
+      dataSource: mockDataSource,
+      children: createElement(Todo, {
         data: { id: "item-todo-1", title: "Buy Milk", completed: true },
       }),
-    ),
+    }),
   );
 
   assert.match(html, /class="todo-row"/);
