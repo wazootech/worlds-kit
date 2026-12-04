@@ -28,8 +28,12 @@ A React composition library for building item-oriented interfaces on top of [Wor
 
 WorldsKit needs React 18 or newer.
 
+### Package managers
+
 ```sh
 npm install @wazootech/worlds-kit react react-dom             # Node.js 22 or newer
+pnpm add @wazootech/worlds-kit react react-dom                # pnpm
+yarn add @wazootech/worlds-kit react react-dom                # Yarn
 bun add @wazootech/worlds-kit react react-dom                 # Bun
 deno add npm:@wazootech/worlds-kit npm:react npm:react-dom    # Deno
 ```
@@ -37,6 +41,33 @@ deno add npm:@wazootech/worlds-kit npm:react npm:react-dom    # Deno
 Deno waits a day before it installs a new release. To get one sooner, add `--minimum-dependency-age=0` to the command.
 
 Versions up to 0.1.1 were published on JSR as `@worlds/kit`. Only the name and the registry changed: every export is the same. The npm package is compiled, so it also loads in Node.js and Bun without a bundler.
+
+### CDN (browser / no build step)
+
+[esm.sh](https://esm.sh) serves WorldsKit as an ES module for browsers without an install or build step.
+
+```js
+import { createWorldsKitDataSource } from "https://esm.sh/@wazootech/worlds-kit@0.1.2";
+```
+
+To render components, use an import map, so that WorldsKit and your page share one copy of React. It also lets you use the same package names as the quick start.
+
+```html
+<script type="importmap">
+  {
+    "imports": {
+      "@wazootech/worlds-kit": "https://esm.sh/@wazootech/worlds-kit@0.1.2?external=react",
+      "react": "https://esm.sh/react@19.3.1",
+      "react/": "https://esm.sh/react@19.3.1/",
+      "react-dom/": "https://esm.sh/react-dom@19.3.1/"
+    }
+  }
+</script>
+<script type="module">
+  import { createWorldsKitDataSource, WorldsKitApp } from "@wazootech/worlds-kit";
+  import { createRoot } from "react-dom/client";
+</script>
+```
 
 ## Quick start
 
