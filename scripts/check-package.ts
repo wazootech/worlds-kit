@@ -73,7 +73,7 @@ export const app = (
 `,
   );
   const flags =
-    "--noEmit --strict --jsx react-jsx --module nodenext --target es2022 --lib es2022,dom --skipLibCheck false";
+    "--ignoreConfig --noEmit --strict --jsx react-jsx --module nodenext --target es2022 --lib es2022,dom --skipLibCheck false";
   const compiler = join(repository, "node_modules/typescript/bin/tsc");
   runTool(project, "node", [compiler, ...flags.split(" "), "types.tsx"]);
 }

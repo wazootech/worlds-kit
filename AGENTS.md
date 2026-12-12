@@ -22,7 +22,7 @@ interfaces. `demo/` is a separate Vite app that consumes the built package.
 
 Family-wide rules live in the [wazootech workspace constitution](https://github.com/wazootech/workspace/blob/main/AGENTS.md#code-health-standards); this repo's specifics:
 
-- Before pushing, run `bun run ci` (prettier, eslint with `--max-warnings 0`,
+- Before pushing, run `bun run ci` (prettier, oxlint with `--deny-warnings`,
   `tsc` over `src/` and `tests/`, tests, build, then the `demo/` typecheck).
 - After writing tests, run `bun run mutation --mutate src/store.ts` on the source
   files they cover, one by one or with commas. Add `:10-40` to a path to check only
@@ -30,7 +30,7 @@ Family-wide rules live in the [wazootech workspace constitution](https://github.
   test noticed ("Survived"). Read that list: each one is a gap in the tests, or a
   change that makes no difference. Don't write a test just to raise the score, and
   don't run it in CI.
-- `@typescript-eslint/no-explicit-any` is an error; use real types or
+- `typescript/no-explicit-any` (oxlint) is an error; use real types or
   `unknown`.
 - `WorldsKitDataSource` methods resolve to `unknown`; callers narrow with
   `queryBindings` rather than passing a type argument.
