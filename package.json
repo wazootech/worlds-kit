@@ -43,7 +43,7 @@
     "check": "tsc --noEmit -p tsconfig.json",
     "format": "prettier \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"scripts/*\" tsdown.config.ts --write",
     "format:check": "prettier \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"scripts/*\" tsdown.config.ts --check",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "oxlint --deny-warnings",
     "build": "tsdown",
     "test": "bun test tests/*.test.ts",
     "check:package": "bun scripts/check-package.ts",
@@ -55,17 +55,15 @@
     "react-dom": ">=18"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.0",
     "@stryker-mutator/core": "10.1.1",
     "@types/node": "^26.0.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
-    "eslint": "^10.0.0",
+    "oxlint": "1.97.0",
     "prettier": "^3.9.5",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "tsdown": "0.23.9",
-    "typescript": "^5.8.3",
-    "typescript-eslint": "^8.24.0"
+    "typescript": "^7.0.0"
   }
 }
