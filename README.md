@@ -92,7 +92,7 @@ export default function App() {
 }
 ```
 
-The adapter uses RDF identifiers and predicates under the `https://wazoo.dev/worlds-kit/` namespace. The list/detail demo models list records as members of the `lists` dataset under `root`; todo records use the selected list item as their parent. The exact Worlds endpoint and authentication mechanism are intentionally injected through `WorldsKitDataSource` so the UI library does not own deployment or credentials.
+The adapter writes RDF identifiers and predicates under the `https://kit.wazoo.dev/` namespace. It also reads the terms of the [shared Wazoo vocabulary](https://schema.wazoo.dev/) that will replace its own predicates, such as `schema:name` for `title`. If an item has both, its own predicate wins, and an update removes both. So do not store your own plain `schema:name`, `schema:position` or `schema:value` on an item of the kit. The list/detail demo models list records as members of the `lists` dataset under `root`; todo records use the selected list item as their parent. The exact Worlds endpoint and authentication mechanism are intentionally injected through `WorldsKitDataSource` so the UI library does not own deployment or credentials.
 
 ## Demo
 

@@ -4,6 +4,7 @@ import type {
   ItemUpdates,
   WorldsKitSubscription,
 } from "./types";
+import { clearFields, memberPattern, readField } from "./vocabulary";
 import {
   bindingValue,
   datasetIri,
@@ -18,7 +19,10 @@ import {
 function itemQuery(worldId: string, parentId: string, datasetId: string) {
   const parent = encodeIri(itemIri(worldId, parentId));
   const dataset = encodeIri(datasetIri(worldId, datasetId));
-  return `SELECT ?id ?title ?completed ?orderIndex ?value WHERE { ?id <${predicateIri("inDataset")}> ${dataset} ; <${predicateIri("parent")}> ${parent} . OPTIONAL { ?id <${predicateIri("title")}> ?title } OPTIONAL { ?id <${predicateIri("completed")}> ?completed } OPTIONAL { ?id <${predicateIri("orderIndex")}> ?orderIndex } OPTIONAL { ?id <${predicateIri("value")}> ?value } } ORDER BY COALESCE(?orderIndex, 0)`;
+  const fields = ["title", "completed", "orderIndex", "value"]
+    .map((field) => readField("?id", field, `?${field}`))
+    .join(" ");
+  return `SELECT DISTINCT ?id ?title ?completed ?orderIndex ?value WHERE { ${memberPattern(dataset, parent, itemIri(worldId, ""))} ${fields} } ORDER BY COALESCE(?orderIndex, 0)`;
 }
 
 function normalizeTerm(value: unknown) {
@@ -70,9 +74,13 @@ export function subscribeToDataset(
 ): WorldsKitSubscription {
   const sparql = itemQuery(worldId, parentId, datasetId);
   const processResult = (result: unknown) => {
-    const items = queryBindings(result).map((row) =>
-      normalizeItem(row, worldId),
-    );
+    const seen = new Set<string>();
+    const items = queryBindings(result)
+      .filter((row) => {
+        const iri = normalizeTerm(row.id ?? row.item ?? row.subject);
+        return !seen.has(iri) && seen.add(iri);
+      })
+      .map((row) => normalizeItem(row, worldId));
     items.sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
     onItems(items);
   };
@@ -132,23 +140,15 @@ export function updateItem(
   const subject = encodeIri(itemIri(worldId, id));
   const entries = Object.entries(updates);
   if (entries.length === 0) return Promise.resolve(undefined);
-  const deletePatterns = entries
-    .map(([key], index) => `${subject} <${predicateIri(key)}> ?old${index} .`)
-    .join(" ");
+  const old = clearFields(subject, Object.keys(updates));
   const insertPatterns = entries
     .map(
       ([key, value]) =>
         `${subject} <${predicateIri(key)}> ${sparqlValue(value)} .`,
     )
     .join(" ");
-  const optionalPatterns = entries
-    .map(
-      ([key], index) =>
-        `OPTIONAL { ${subject} <${predicateIri(key)}> ?old${index} }`,
-    )
-    .join(" ");
   return dataSource.mutate(
-    `DELETE { ${deletePatterns} } INSERT { ${insertPatterns} } WHERE { ${optionalPatterns} }`,
+    `DELETE { ${old.template} } INSERT { ${insertPatterns} } WHERE { ${old.where} }`,
     { worldId },
   );
 }
@@ -174,7 +174,7 @@ export function subscribeToValue<T>(
   onValue: (value: T) => void,
   onError: (error: Error) => void,
 ): WorldsKitSubscription {
-  const sparql = `SELECT ?value WHERE { ${encodeIri(itemIri(worldId, itemId))} <${predicateIri("value")}> ?value }`;
+  const sparql = `SELECT ?value WHERE { ${readField(encodeIri(itemIri(worldId, itemId)), "value", "?value")} }`;
   if (dataSource.subscribe)
     return dataSource.subscribe(
       sparql,
