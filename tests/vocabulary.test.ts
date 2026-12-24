@@ -1,67 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
-import {
-  addDatasetItem,
-  subscribeToDataset,
-  subscribeToValue,
-  updateItem,
-} from "@/store";
-import type { WorldsKitDataSource, WorldsKitItem } from "@/types";
+import { addDatasetItem, updateItem } from "@/store";
+import type { WorldsKitDataSource } from "@/types";
 import { fieldIris } from "@/vocabulary";
+import { facts, forms, kit, openWorld, world, type Form } from "./world";
 
-const kit = "https://kit.wazoo.dev/";
-const world = `${kit}world/demo`;
 const xsd = "http://www.w3.org/2001/XMLSchema#";
-const prefixes = `PREFIX kit: <${kit}> PREFIX s: <https://schema.org/> PREFIX h: <http://schema.org/> PREFIX wazoo: <https://schema.wazoo.dev/> `;
-
-/** Three ways to store the same item; `http` is schema.org's older spelling. */
-const forms = {
-  old: { ns: "kit", names: ["inDataset", "parent", "title", "orderIndex"] },
-  https: { ns: "s", names: ["isPartOf", "parentItem", "name", "position"] },
-  http: { ns: "h", names: ["isPartOf", "parentItem", "name", "position"] },
-};
-type Form = keyof typeof forms;
-
-function facts(form: Form, id: string, title = id, order = 0, value = "v") {
-  const { ns, names } = forms[form];
-  const [list, parent, name, position] = names.map((term) => `${ns}:${term}`);
-  const completed = form === "old" ? "kit:completed" : "wazoo:completed";
-  return `<${world}/item/${id}> ${list} <${world}/dataset/tasks> ; ${parent} <${world}/item/root> ; ${name} "${title}" ; ${completed} true ; ${position} ${order} ; ${ns}:value "${value}" .`;
-}
-
-/** openWorld is an in-memory world that runs the kit's real SPARQL. */
-async function openWorld(data = "") {
-  const engine = new WazooSparqlEngine({ store: new MemoryStore() });
-  const run = async (query: string) => {
-    const result = await engine.execute({ query });
-    return "data" in result ? result.data : undefined;
-  };
-  if (data) await run(`${prefixes} INSERT DATA { ${data} }`);
-  const dataSource: WorldsKitDataSource = { query: run, mutate: run };
-  return {
-    dataSource,
-    ask: async (pattern: string) =>
-      ((await run(`${prefixes} ASK { ${pattern} }`)) as { boolean: boolean })
-        .boolean,
-    items: () =>
-      new Promise<WorldsKitItem[]>((resolve, reject) => {
-        subscribeToDataset(
-          dataSource,
-          "demo",
-          "root",
-          "tasks",
-          resolve,
-          reject,
-        );
-      }),
-    value: (id: string) =>
-      new Promise((resolve, reject) => {
-        subscribeToValue(dataSource, "demo", id, resolve, reject);
-      }),
-  };
-}
-
 const item = (id: string, title = id, orderIndex = 0, value = "v") => ({
   id,
   title,

@@ -4,7 +4,9 @@ import type {
   ItemUpdates,
   WorldsKitSubscription,
 } from "./types";
-import { clearFields, memberPattern, readField } from "./vocabulary";
+import { subscribeToList } from "./list";
+import { subscribeToQuery } from "./subscribe";
+import { clearFields, itemQuery, membersQuery, readField } from "./vocabulary";
 import {
   bindingValue,
   datasetIri,
@@ -15,15 +17,6 @@ import {
   queryBindings,
   sparqlValue,
 } from "./worlds";
-
-function itemQuery(worldId: string, parentId: string, datasetId: string) {
-  const parent = encodeIri(itemIri(worldId, parentId));
-  const dataset = encodeIri(datasetIri(worldId, datasetId));
-  const fields = ["title", "completed", "orderIndex", "value"]
-    .map((field) => readField("?id", field, `?${field}`))
-    .join(" ");
-  return `SELECT DISTINCT ?id ?title ?completed ?orderIndex ?value WHERE { ${memberPattern(dataset, parent, itemIri(worldId, ""))} ${fields} } ORDER BY COALESCE(?orderIndex, 0)`;
-}
 
 function normalizeTerm(value: unknown) {
   return String(bindingValue(value) ?? "");
@@ -72,37 +65,20 @@ export function subscribeToDataset(
   onItems: (items: WorldsKitItem[]) => void,
   onError: (error: Error) => void,
 ): WorldsKitSubscription {
-  const sparql = itemQuery(worldId, parentId, datasetId);
-  const processResult = (result: unknown) => {
-    const seen = new Set<string>();
-    const items = queryBindings(result)
-      .filter((row) => {
-        const iri = normalizeTerm(row.id ?? row.item ?? row.subject);
-        return !seen.has(iri) && seen.add(iri);
-      })
-      .map((row) => normalizeItem(row, worldId));
-    items.sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
-    onItems(items);
-  };
-  if (dataSource.subscribe)
-    return dataSource.subscribe(sparql, processResult, onError, { worldId });
-  let active = true;
-  const controller = new AbortController();
-  void dataSource
-    .query(sparql, {
-      worldId,
-      signal: controller.signal,
-    })
-    .then((result) => {
-      if (active) processResult(result);
-    })
-    .catch((error) => {
-      if (active && error.name !== "AbortError") onError(error);
-    });
-  return () => {
-    active = false;
-    controller.abort();
-  };
+  const dataset = encodeIri(datasetIri(worldId, datasetId));
+  const parent = encodeIri(itemIri(worldId, parentId));
+  return subscribeToList(
+    dataSource,
+    worldId,
+    dataset,
+    membersQuery(dataset, parent, itemIri(worldId, "")),
+    (rows) => {
+      const items = rows.map((row) => normalizeItem(row, worldId));
+      items.sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
+      onItems(items);
+    },
+    onError,
+  );
 }
 
 export function addDatasetItem(
@@ -175,32 +151,14 @@ export function subscribeToValue<T>(
   onError: (error: Error) => void,
 ): WorldsKitSubscription {
   const sparql = `SELECT ?value WHERE { ${readField(encodeIri(itemIri(worldId, itemId)), "value", "?value")} }`;
-  if (dataSource.subscribe)
-    return dataSource.subscribe(
-      sparql,
-      (result) =>
-        onValue((bindingValue(queryBindings(result)[0]?.value) ?? "") as T),
-      onError,
-      { worldId },
-    );
-  let active = true;
-  const controller = new AbortController();
-  void dataSource
-    .query(sparql, {
-      worldId,
-      signal: controller.signal,
-    })
-    .then((result) => {
-      if (active)
-        onValue((bindingValue(queryBindings(result)[0]?.value) ?? "") as T);
-    })
-    .catch((error) => {
-      if (active && error.name !== "AbortError") onError(error);
-    });
-  return () => {
-    active = false;
-    controller.abort();
-  };
+  return subscribeToQuery(
+    dataSource,
+    sparql,
+    (result) =>
+      onValue((bindingValue(queryBindings(result)[0]?.value) ?? "") as T),
+    onError,
+    { worldId },
+  );
 }
 
 export function saveValue(
@@ -221,12 +179,17 @@ export function subscribeToDatasetItem(
   onItem: (item: WorldsKitItem | null) => void,
   onError: (error: Error) => void,
 ): WorldsKitSubscription {
-  return subscribeToDataset(
+  const subject = encodeIri(itemIri(worldId, id));
+  const dataset = encodeIri(datasetIri(worldId, datasetId));
+  const parent = encodeIri(itemIri(worldId, parentId));
+  return subscribeToQuery(
     dataSource,
-    worldId,
-    parentId,
-    datasetId,
-    (items) => onItem(items.find((item) => item.id === id) ?? null),
+    itemQuery(subject, dataset, parent),
+    (result) => {
+      const row = queryBindings(result)[0];
+      onItem(row ? { ...normalizeItem(row, worldId), id } : null);
+    },
     onError,
+    { worldId },
   );
 }

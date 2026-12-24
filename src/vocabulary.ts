@@ -42,9 +42,20 @@ const sharedTerms = new Map<string, SharedTerm>([
   ["createdAt", { iris: schema("dateCreated"), accepts: isKitValue }],
 ]);
 
+/** itemFields are the fields that an item of a list is read with. */
+export const itemFields = ["title", "completed", "orderIndex", "value"];
+
+/** sharedIris returns the shared predicates of a field, preferred first. */
+export const sharedIris = (field: string) => sharedTerms.get(field)?.iris ?? [];
+
+/** MAX_FACTS_PER_ITEM is how many rows sharedFactsQuery gives for one item. */
+export const MAX_FACTS_PER_ITEM = ["inDataset", ...itemFields].flatMap(
+  sharedIris,
+).length;
+
 /** fieldIris returns every predicate a field is stored under, the kit's own first. */
 export function fieldIris(field: string): string[] {
-  return [predicateIri(field), ...(sharedTerms.get(field)?.iris ?? [])];
+  return [predicateIri(field), ...sharedIris(field)];
 }
 
 /** optionalFact matches one stored form of a field, and only the kit's facts. */
@@ -87,19 +98,55 @@ export function clearFields(subject: string, fields: string[]) {
   };
 }
 
+const iriList = (iris: string[], separator = " ") =>
+  iris.map((iri) => `<${iri}>`).join(separator);
+
+/** inList matches a subject in the list and under the parent, in any form. */
+function inList(subject: string, dataset: string, parent: string) {
+  return `VALUES ?inDataset { ${iriList(fieldIris("inDataset"))} } VALUES ?parent { ${iriList(fieldIris("parent"))} } ${subject} ?inDataset ${dataset} ; ?parent ${parent} .`;
+}
+
 /**
- * memberPattern binds ?id to the items of a list. The predicates are variables
- * with fixed values, so a store looks up the list and the parent once each. The
- * shared predicates only count on an item of the kit, whose IRI has the prefix.
+ * membersQuery finds the items of a list, with their facts in the kit's own
+ * terms. The predicates of the list and the parent are variables with fixed
+ * values, so a store looks up the list and the parent once each. The shared ones
+ * only count on an item of the kit, whose IRI has the prefix.
  */
-export function memberPattern(
+export function membersQuery(
   dataset: string,
   parent: string,
   itemPrefix: string,
 ) {
-  const values = (field: string) =>
-    fieldIris(field)
-      .map((iri) => `<${iri}>`)
-      .join(" ");
-  return `VALUES ?inDataset { ${values("inDataset")} } VALUES ?parent { ${values("parent")} } ?id ?inDataset ${dataset} ; ?parent ${parent} . FILTER(?inDataset = <${predicateIri("inDataset")}> || STRSTARTS(STR(?id), ${JSON.stringify(itemPrefix)}))`;
+  const own = itemFields
+    .map((field) => `OPTIONAL { ?id <${predicateIri(field)}> ?${field} }`)
+    .join(" ");
+  return `SELECT DISTINCT ?id ?inDataset ?title ?completed ?orderIndex ?value WHERE { ${inList("?id", dataset, parent)} FILTER(?inDataset = <${predicateIri("inDataset")}> || STRSTARTS(STR(?id), ${JSON.stringify(itemPrefix)})) ${own} } ORDER BY COALESCE(?orderIndex, 0)`;
+}
+
+/** itemQuery reads one item of a list, in every form, with the item fixed. */
+export function itemQuery(subject: string, dataset: string, parent: string) {
+  const fields = itemFields
+    .map((field) => readField(subject, field, `?${field}`))
+    .join(" ");
+  return `SELECT DISTINCT ?title ?completed ?orderIndex ?value WHERE { ${inList(subject, dataset, parent)} ${fields} }`;
+}
+
+/**
+ * sharedFactsQuery reads the shared terms of some items. Each branch names its
+ * item, so a store looks it up by subject. ?item is its place in the batch. The
+ * list is read again to see that the item is still in it.
+ */
+export function sharedFactsQuery(iris: string[], dataset: string) {
+  const branches = iris
+    .map(
+      (iri, index) => `{ <${iri}> ?predicate ?fact BIND(${index} AS ?item) }`,
+    )
+    .join(" UNION ");
+  const fields = itemFields.map((field) => {
+    const accepts = sharedTerms.get(field)?.accepts;
+    const terms = `?predicate IN (${iriList(sharedIris(field), ", ")})`;
+    return accepts ? `(${terms} && ${accepts("?fact")})` : terms;
+  });
+  const list = `(?predicate IN (${iriList(sharedIris("inDataset"), ", ")}) && ?fact = ${dataset})`;
+  return `SELECT ?item ?predicate ?fact WHERE { ${branches} FILTER(${[list, ...fields].join(" || ")}) }`;
 }

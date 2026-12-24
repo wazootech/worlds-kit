@@ -117,7 +117,7 @@ export type WorldsKitDataSource = {
 };
 ```
 
-`subscribe` is optional. Without it, WorldsKit performs an initial query; with it, datasets and bound items can receive live result updates. This keeps the React library independent of a particular Worlds transport while making SPARQL the durable source of truth.
+`subscribe` is optional. Without it, WorldsKit performs an initial query; with it, datasets and bound items can receive live result updates. A list uses two kinds of query: one finds its items, and others read their shared terms in batches of up to 111 items. A source that polls can use `options.pollIntervalMs`, which WorldsKit raises for long lists. This keeps the React library independent of a particular Worlds transport while making SPARQL the durable source of truth.
 
 ## Development
 
