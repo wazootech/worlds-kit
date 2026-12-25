@@ -34,6 +34,8 @@ export type WorldsKitQueryResult<T = WorldsKitBinding> = {
 export type WorldsKitDataSourceOptions = {
   signal?: AbortSignal;
   worldId?: string;
+  /** pollIntervalMs is how often to read again, for a source that polls. */
+  pollIntervalMs?: number;
 };
 
 // Results are parsed transport payloads; narrow them with `queryBindings`

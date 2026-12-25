@@ -48,7 +48,7 @@ Versions up to 0.1.1 were published on JSR as `@worlds/kit`. Only the name and t
 [esm.sh](https://esm.sh) serves WorldsKit as an ES module for browsers without an install or build step.
 
 ```js
-import { createWorldsKitDataSource } from "https://esm.sh/@wazootech/worlds-kit@0.1.2";
+import { createWorldsKitDataSource } from "https://esm.sh/@wazootech/worlds-kit@0.1.3";
 ```
 
 To render components, use an import map, so that WorldsKit and your page share one copy of React. It also lets you use the same package names as the quick start.
@@ -57,7 +57,7 @@ To render components, use an import map, so that WorldsKit and your page share o
 <script type="importmap">
   {
     "imports": {
-      "@wazootech/worlds-kit": "https://esm.sh/@wazootech/worlds-kit@0.1.2?external=react",
+      "@wazootech/worlds-kit": "https://esm.sh/@wazootech/worlds-kit@0.1.3?external=react",
       "react": "https://esm.sh/react@19.3.1",
       "react/": "https://esm.sh/react@19.3.1/",
       "react-dom/": "https://esm.sh/react-dom@19.3.1/"
@@ -92,7 +92,101 @@ export default function App() {
 }
 ```
 
-The adapter uses RDF identifiers and predicates under the `https://wazoo.dev/worlds-kit/` namespace. The list/detail demo models list records as members of the `lists` dataset under `root`; todo records use the selected list item as their parent. The exact Worlds endpoint and authentication mechanism are intentionally injected through `WorldsKitDataSource` so the UI library does not own deployment or credentials.
+WorldsKit stores items with the terms of the [shared Wazoo vocabulary](https://schema.wazoo.dev/), such as `schema:name` for `title`; see [Stored data](#stored-data). Item and list IRIs, and fields that your app makes up, are under `https://kit.wazoo.dev/`. The list/detail demo models list records as members of the `lists` dataset under `root`; todo records use the selected list item as their parent. The exact Worlds endpoint and authentication mechanism are intentionally injected through `WorldsKitDataSource` so the UI library does not own deployment or credentials.
+
+## Stored data
+
+| Field | Stored as | Up to 0.1.2 |
+| --- | --- | --- |
+| The list an item is in | `schema:isPartOf` | `kit:inDataset` |
+| The item that the list belongs to | `schema:parentItem` | `kit:parent` |
+| `title` | `schema:name` | `kit:title` |
+| `completed` | `wazoo:completed` | `kit:completed` |
+| `orderIndex` | `schema:position` | `kit:orderIndex` |
+| `value` | `schema:value` | `kit:value` |
+| `createdAt` | `schema:dateCreated` | `kit:createdAt` |
+| Any other field, such as `dueDate` | `kit:dueDate` | `kit:dueDate` |
+
+`schema:` is `https://schema.org/`, `wazoo:` is `https://schema.wazoo.dev/` and `kit:` is `https://kit.wazoo.dev/`.
+
+An update replaces the field in every form that WorldsKit reads. So do not store your own plain `schema:name`, `schema:position` or `schema:value` on an item of the kit. Text with a language, such as `"Tarea"@es`, is left alone.
+
+### Upgrading from 0.1.2 or older
+
+WorldsKit reads both columns, also mixed on one item, so items stay visible without any change. An update moves the fields it changes to the new terms.
+
+- **Upgrade every copy of your app together.** Version 0.1.2 can't see items or fields that a newer version wrote.
+- **Change your own queries.** SPARQL that reads or writes the terms on the right, such as `kit:title`, needs the new ones.
+
+To convert everything at once, run these seven updates in each world, for example with `dataSource.mutate(update, { worldId })`. You can run them again safely, and should if an old version was still open.
+
+```sparql
+PREFIX kit: <https://kit.wazoo.dev/>
+PREFIX schema: <https://schema.org/>
+PREFIX wazoo: <https://schema.wazoo.dev/>
+
+DELETE { ?item kit:title ?value ; schema:name ?other }
+INSERT { ?item schema:name ?value }
+WHERE {
+  ?item kit:title ?value .
+  FILTER(STRSTARTS(STR(?item), "https://kit.wazoo.dev/world/"))
+  FILTER(!isBlank(?value) && COALESCE(LANG(?value), "") = "")
+  OPTIONAL { ?item schema:name ?other FILTER(!isBlank(?other) && COALESCE(LANG(?other), "") = "") }
+} ;
+
+DELETE { ?item kit:completed ?value ; wazoo:completed ?other }
+INSERT { ?item wazoo:completed ?value }
+WHERE {
+  ?item kit:completed ?value .
+  FILTER(STRSTARTS(STR(?item), "https://kit.wazoo.dev/world/"))
+  OPTIONAL { ?item wazoo:completed ?other }
+} ;
+
+DELETE { ?item kit:orderIndex ?value ; schema:position ?other }
+INSERT { ?item schema:position ?value }
+WHERE {
+  ?item kit:orderIndex ?value .
+  FILTER(STRSTARTS(STR(?item), "https://kit.wazoo.dev/world/"))
+  FILTER(isNumeric(?value))
+  OPTIONAL { ?item schema:position ?other FILTER(isNumeric(?other)) }
+} ;
+
+DELETE { ?item kit:value ?value ; schema:value ?other }
+INSERT { ?item schema:value ?value }
+WHERE {
+  ?item kit:value ?value .
+  FILTER(STRSTARTS(STR(?item), "https://kit.wazoo.dev/world/"))
+  FILTER(!isBlank(?value) && COALESCE(LANG(?value), "") = "")
+  OPTIONAL { ?item schema:value ?other FILTER(!isBlank(?other) && COALESCE(LANG(?other), "") = "") }
+} ;
+
+DELETE { ?item kit:createdAt ?value ; schema:dateCreated ?other }
+INSERT { ?item schema:dateCreated ?value }
+WHERE {
+  ?item kit:createdAt ?value .
+  FILTER(STRSTARTS(STR(?item), "https://kit.wazoo.dev/world/"))
+  FILTER(!isBlank(?value) && COALESCE(LANG(?value), "") = "")
+  OPTIONAL { ?item schema:dateCreated ?other FILTER(!isBlank(?other) && COALESCE(LANG(?other), "") = "") }
+} ;
+
+DELETE { ?item kit:inDataset ?dataset }
+INSERT { ?item schema:isPartOf ?dataset }
+WHERE {
+  ?item kit:inDataset ?dataset .
+  FILTER(REPLACE(STR(?item), "^(https://kit.wazoo.dev/world/[^/]+)/item/.*", "$1/dataset/") = REPLACE(STR(?dataset), "^(https://kit.wazoo.dev/world/[^/]+/dataset/).*", "$1"))
+} ;
+
+DELETE { ?item kit:parent ?parent }
+INSERT { ?item schema:parentItem ?parent }
+WHERE {
+  ?item kit:parent ?parent .
+  FILTER(REPLACE(STR(?item), "^(https://kit.wazoo.dev/world/[^/]+)/item/.*", "$1/item/") = REPLACE(STR(?parent), "^(https://kit.wazoo.dev/world/[^/]+/item/).*", "$1"))
+}
+```
+
+- If a field has both an old and a new value, the old one replaces the new one, because that is the one WorldsKit shows.
+- Facts that WorldsKit did not write itself, such as a title with a language or an item with another IRI, keep the old terms. WorldsKit still reads them.
+- Worlds stops an update that does too much work, and then changes nothing. With more than about 2,000 items, send the seven updates one by one, each with the three `PREFIX` lines.
 
 ## Demo
 
@@ -117,7 +211,7 @@ export type WorldsKitDataSource = {
 };
 ```
 
-`subscribe` is optional. Without it, WorldsKit performs an initial query; with it, datasets and bound items can receive live result updates. This keeps the React library independent of a particular Worlds transport while making SPARQL the durable source of truth.
+`subscribe` is optional. Without it, WorldsKit performs an initial query; with it, datasets and bound items can receive live result updates. A list uses two kinds of query: one finds its items, and others read their shared terms in batches of up to 111 items. A source that polls can use `options.pollIntervalMs`, which WorldsKit raises for long lists. This keeps the React library independent of a particular Worlds transport while making SPARQL the durable source of truth.
 
 ## Development
 
