@@ -1,4 +1,4 @@
-import { predicateIri } from "./worlds";
+import { predicateIri, sparqlValue } from "./worlds";
 
 const wazooNamespace = "https://schema.wazoo.dev/";
 /** schemaNamespaces are the two spellings of schema.org, the preferred one first. */
@@ -26,8 +26,9 @@ const isKitThing = (variable: string) =>
 
 /**
  * sharedTerms maps a field of an item to its term in the shared vocabulary,
- * https://schema.wazoo.dev/. The kit reads these and does not write them yet. A
- * field that is not here belongs to the app and has only `predicateIri(field)`.
+ * https://schema.wazoo.dev/. The kit writes these, and still reads its own older
+ * predicates. A field that is not here belongs to the app and has only
+ * `predicateIri(field)`.
  */
 const sharedTerms = new Map<string, SharedTerm>([
   ["inDataset", { iris: schema("isPartOf"), accepts: isKitThing }],
@@ -58,6 +59,18 @@ export function fieldIris(field: string): string[] {
   return [predicateIri(field), ...sharedIris(field)];
 }
 
+/** writeField returns the fact that stores a field, in the one form the kit writes. */
+export function writeField(subject: string, field: string, value: unknown) {
+  const iri = sharedIris(field)[0] ?? predicateIri(field);
+  return `${subject} <${iri}> ${sparqlValue(field === "orderIndex" ? position(value) : value)} .`;
+}
+
+/** position is a finite number, because the kit ignores any other `schema:position`. */
+function position(value: unknown) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
 /** optionalFact matches one stored form of a field, and only the kit's facts. */
 function optionalFact(
   subject: string,
@@ -74,6 +87,11 @@ function optionalFact(
 /**
  * readField binds the variable to the field's value, if it has one. Each OPTIONAL
  * only fills a variable that is still unbound, so the kit's own predicate wins.
+ *
+ * It has to win although the kit no longer writes it. A write clears every form,
+ * so an item has a field in both only if a version up to 0.1.2, which knows just
+ * the kit's own terms, wrote it last, or if an app stored a shared fact of its own
+ * on the item. Either way the kit's own term holds the field.
  */
 export function readField(subject: string, field: string, variable: string) {
   return fieldIris(field)

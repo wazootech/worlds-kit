@@ -5,6 +5,7 @@ import {
   subscribeToDataset,
   subscribeToDatasetItem,
   subscribeToValue,
+  updateItem,
 } from "@/store";
 import type { WorldsKitDataSource, WorldsKitItem } from "@/types";
 import { sharedFactsQuery } from "@/vocabulary";
@@ -60,7 +61,7 @@ async function follow(data: string) {
       `PREFIX kit: <${kit}> PREFIX s: <https://schema.org/> PREFIX wazoo: <https://schema.wazoo.dev/> ${sparql}`,
     );
   const ids = () => emitted.at(-1)?.map(({ id }) => id);
-  return { subscriptions, emitted, stop, update, ids };
+  return { subscriptions, emitted, stop, update, ids, dataSource };
 }
 const remove = (id: string) => `DELETE WHERE { <${world}/item/${id}> ?p ?o }`;
 
@@ -229,6 +230,21 @@ test("a list follows changes in either read, and stops both", async () => {
   assert.equal(subscriptions.length, 2);
   stop();
   assert.ok(subscriptions.every(({ stopped }) => stopped));
+});
+
+test("the first update of an item in the old terms never shows it without a title", async () => {
+  const { subscriptions, emitted, dataSource } = await follow(
+    facts("old", "a", "before"),
+  );
+  await subscriptions[0]!.refresh();
+  assert.equal(subscriptions.length, 1);
+  await updateItem(dataSource, "demo", "a", { title: "after" });
+  await subscriptions[0]!.refresh();
+  await subscriptions[1]!.refresh();
+  assert.deepEqual(
+    emitted.map(([item]) => item!.title),
+    ["before", "after"],
+  );
 });
 
 test("batches start one after another, and a long list polls less often", async () => {

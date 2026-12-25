@@ -6,16 +6,19 @@ import type {
 } from "./types";
 import { subscribeToList } from "./list";
 import { subscribeToQuery } from "./subscribe";
-import { clearFields, itemQuery, membersQuery, readField } from "./vocabulary";
+import {
+  clearFields,
+  itemQuery,
+  membersQuery,
+  readField,
+  writeField,
+} from "./vocabulary";
 import {
   bindingValue,
   datasetIri,
   encodeIri,
   itemIri,
-  literal,
-  predicateIri,
   queryBindings,
-  sparqlValue,
 } from "./worlds";
 
 function normalizeTerm(value: unknown) {
@@ -81,6 +84,11 @@ export function subscribeToDataset(
   );
 }
 
+const writeFields = (subject: string, fields: ItemUpdates) =>
+  Object.entries(fields)
+    .map(([field, value]) => writeField(subject, field, value))
+    .join(" ");
+
 export function addDatasetItem(
   dataSource: WorldsKitDataSource,
   worldId: string,
@@ -90,9 +98,15 @@ export function addDatasetItem(
 ) {
   const id = crypto.randomUUID();
   const subject = encodeIri(itemIri(worldId, id));
-  const parent = encodeIri(itemIri(worldId, parentId));
-  const dataset = encodeIri(datasetIri(worldId, datasetId));
-  const insert = `INSERT DATA { ${subject} <${predicateIri("inDataset")}> ${dataset} ; <${predicateIri("parent")}> ${parent} ; <${predicateIri("title")}> "" ; <${predicateIri("completed")}> ${literal(false)} ; <${predicateIri("orderIndex")}> ${literal(orderIndex)} ; <${predicateIri("createdAt")}> ${literal(new Date())} }`;
+  const fields = {
+    inDataset: datasetIri(worldId, datasetId),
+    parent: itemIri(worldId, parentId),
+    title: "",
+    completed: false,
+    orderIndex,
+    createdAt: new Date(),
+  };
+  const insert = `INSERT DATA { ${writeFields(subject, fields)} }`;
   return dataSource.mutate(insert, { worldId }).then(() => ({ id }));
 }
 
@@ -114,17 +128,11 @@ export function updateItem(
   updates: ItemUpdates,
 ) {
   const subject = encodeIri(itemIri(worldId, id));
-  const entries = Object.entries(updates);
-  if (entries.length === 0) return Promise.resolve(undefined);
-  const old = clearFields(subject, Object.keys(updates));
-  const insertPatterns = entries
-    .map(
-      ([key, value]) =>
-        `${subject} <${predicateIri(key)}> ${sparqlValue(value)} .`,
-    )
-    .join(" ");
+  const fields = Object.keys(updates);
+  if (fields.length === 0) return Promise.resolve(undefined);
+  const old = clearFields(subject, fields);
   return dataSource.mutate(
-    `DELETE { ${old.template} } INSERT { ${insertPatterns} } WHERE { ${old.where} }`,
+    `DELETE { ${old.template} } INSERT { ${writeFields(subject, updates)} } WHERE { ${old.where} }`,
     { worldId },
   );
 }

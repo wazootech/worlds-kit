@@ -1,6 +1,6 @@
 {
   "name": "@wazootech/worlds-kit",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "React components for apps on Wazoo Worlds: lists, detail views and editable fields that load and save their own data.",
   "keywords": [
     "wazoo",

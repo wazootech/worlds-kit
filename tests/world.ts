@@ -57,9 +57,16 @@ export async function openWorld(data = "") {
       for (const query of queries) await counting.execute({ query });
       return read.facts;
     },
+    /** limited runs an update with the row limit that Worlds API uses. */
+    limited: (query: string) => engine.execute({ query, maxRows: 100_000 }),
     ask: async (pattern: string) =>
       ((await run(`${prefixes} ASK { ${pattern} }`)) as { boolean: boolean })
         .boolean,
+    count: async (pattern: string) => {
+      const result = await run(`${prefixes} SELECT * { ${pattern} }`);
+      return (result as { results: { bindings: unknown[] } }).results.bindings
+        .length;
+    },
     items: () =>
       new Promise<WorldsKitItem[]>((resolve, reject) => {
         subscribeToDataset(
