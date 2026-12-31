@@ -1,3 +1,4 @@
+import { DEFAULT_POLL_INTERVAL_MS } from "./subscribe";
 import type { WorldsKitDataSource, WorldsKitDataSourceOptions } from "./types";
 
 const namespace = "https://kit.wazoo.dev/";
@@ -79,10 +80,10 @@ export function createWorldsKitDataSource(
       sparql: string,
       onData: (result: unknown) => void,
       onError: (error: Error) => void,
-      options?: WorldsKitDataSourceOptions & { pollIntervalMs?: number },
+      options?: WorldsKitDataSourceOptions,
     ) {
       let active = true;
-      const pollInterval = options?.pollIntervalMs ?? 3000;
+      const pollInterval = options?.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
 
       const run = async () => {
         try {

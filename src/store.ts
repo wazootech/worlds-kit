@@ -4,22 +4,22 @@ import type {
   ItemUpdates,
   WorldsKitSubscription,
 } from "./types";
+import { subscribeToList } from "./list";
+import { subscribeToQuery } from "./subscribe";
+import {
+  clearFields,
+  itemQuery,
+  membersQuery,
+  readField,
+  writeField,
+} from "./vocabulary";
 import {
   bindingValue,
   datasetIri,
   encodeIri,
   itemIri,
-  literal,
-  predicateIri,
   queryBindings,
-  sparqlValue,
 } from "./worlds";
-
-function itemQuery(worldId: string, parentId: string, datasetId: string) {
-  const parent = encodeIri(itemIri(worldId, parentId));
-  const dataset = encodeIri(datasetIri(worldId, datasetId));
-  return `SELECT ?id ?title ?completed ?orderIndex ?value WHERE { ?id <${predicateIri("inDataset")}> ${dataset} ; <${predicateIri("parent")}> ${parent} . OPTIONAL { ?id <${predicateIri("title")}> ?title } OPTIONAL { ?id <${predicateIri("completed")}> ?completed } OPTIONAL { ?id <${predicateIri("orderIndex")}> ?orderIndex } OPTIONAL { ?id <${predicateIri("value")}> ?value } } ORDER BY COALESCE(?orderIndex, 0)`;
-}
 
 function normalizeTerm(value: unknown) {
   return String(bindingValue(value) ?? "");
@@ -68,34 +68,26 @@ export function subscribeToDataset(
   onItems: (items: WorldsKitItem[]) => void,
   onError: (error: Error) => void,
 ): WorldsKitSubscription {
-  const sparql = itemQuery(worldId, parentId, datasetId);
-  const processResult = (result: unknown) => {
-    const items = queryBindings(result).map((row) =>
-      normalizeItem(row, worldId),
-    );
-    items.sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
-    onItems(items);
-  };
-  if (dataSource.subscribe)
-    return dataSource.subscribe(sparql, processResult, onError, { worldId });
-  let active = true;
-  const controller = new AbortController();
-  void dataSource
-    .query(sparql, {
-      worldId,
-      signal: controller.signal,
-    })
-    .then((result) => {
-      if (active) processResult(result);
-    })
-    .catch((error) => {
-      if (active && error.name !== "AbortError") onError(error);
-    });
-  return () => {
-    active = false;
-    controller.abort();
-  };
+  const dataset = encodeIri(datasetIri(worldId, datasetId));
+  const parent = encodeIri(itemIri(worldId, parentId));
+  return subscribeToList(
+    dataSource,
+    worldId,
+    dataset,
+    membersQuery(dataset, parent, itemIri(worldId, "")),
+    (rows) => {
+      const items = rows.map((row) => normalizeItem(row, worldId));
+      items.sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
+      onItems(items);
+    },
+    onError,
+  );
 }
+
+const writeFields = (subject: string, fields: ItemUpdates) =>
+  Object.entries(fields)
+    .map(([field, value]) => writeField(subject, field, value))
+    .join(" ");
 
 export function addDatasetItem(
   dataSource: WorldsKitDataSource,
@@ -106,9 +98,15 @@ export function addDatasetItem(
 ) {
   const id = crypto.randomUUID();
   const subject = encodeIri(itemIri(worldId, id));
-  const parent = encodeIri(itemIri(worldId, parentId));
-  const dataset = encodeIri(datasetIri(worldId, datasetId));
-  const insert = `INSERT DATA { ${subject} <${predicateIri("inDataset")}> ${dataset} ; <${predicateIri("parent")}> ${parent} ; <${predicateIri("title")}> "" ; <${predicateIri("completed")}> ${literal(false)} ; <${predicateIri("orderIndex")}> ${literal(orderIndex)} ; <${predicateIri("createdAt")}> ${literal(new Date())} }`;
+  const fields = {
+    inDataset: datasetIri(worldId, datasetId),
+    parent: itemIri(worldId, parentId),
+    title: "",
+    completed: false,
+    orderIndex,
+    createdAt: new Date(),
+  };
+  const insert = `INSERT DATA { ${writeFields(subject, fields)} }`;
   return dataSource.mutate(insert, { worldId }).then(() => ({ id }));
 }
 
@@ -130,25 +128,11 @@ export function updateItem(
   updates: ItemUpdates,
 ) {
   const subject = encodeIri(itemIri(worldId, id));
-  const entries = Object.entries(updates);
-  if (entries.length === 0) return Promise.resolve(undefined);
-  const deletePatterns = entries
-    .map(([key], index) => `${subject} <${predicateIri(key)}> ?old${index} .`)
-    .join(" ");
-  const insertPatterns = entries
-    .map(
-      ([key, value]) =>
-        `${subject} <${predicateIri(key)}> ${sparqlValue(value)} .`,
-    )
-    .join(" ");
-  const optionalPatterns = entries
-    .map(
-      ([key], index) =>
-        `OPTIONAL { ${subject} <${predicateIri(key)}> ?old${index} }`,
-    )
-    .join(" ");
+  const fields = Object.keys(updates);
+  if (fields.length === 0) return Promise.resolve(undefined);
+  const old = clearFields(subject, fields);
   return dataSource.mutate(
-    `DELETE { ${deletePatterns} } INSERT { ${insertPatterns} } WHERE { ${optionalPatterns} }`,
+    `DELETE { ${old.template} } INSERT { ${writeFields(subject, updates)} } WHERE { ${old.where} }`,
     { worldId },
   );
 }
@@ -174,33 +158,15 @@ export function subscribeToValue<T>(
   onValue: (value: T) => void,
   onError: (error: Error) => void,
 ): WorldsKitSubscription {
-  const sparql = `SELECT ?value WHERE { ${encodeIri(itemIri(worldId, itemId))} <${predicateIri("value")}> ?value }`;
-  if (dataSource.subscribe)
-    return dataSource.subscribe(
-      sparql,
-      (result) =>
-        onValue((bindingValue(queryBindings(result)[0]?.value) ?? "") as T),
-      onError,
-      { worldId },
-    );
-  let active = true;
-  const controller = new AbortController();
-  void dataSource
-    .query(sparql, {
-      worldId,
-      signal: controller.signal,
-    })
-    .then((result) => {
-      if (active)
-        onValue((bindingValue(queryBindings(result)[0]?.value) ?? "") as T);
-    })
-    .catch((error) => {
-      if (active && error.name !== "AbortError") onError(error);
-    });
-  return () => {
-    active = false;
-    controller.abort();
-  };
+  const sparql = `SELECT ?value WHERE { ${readField(encodeIri(itemIri(worldId, itemId)), "value", "?value")} }`;
+  return subscribeToQuery(
+    dataSource,
+    sparql,
+    (result) =>
+      onValue((bindingValue(queryBindings(result)[0]?.value) ?? "") as T),
+    onError,
+    { worldId },
+  );
 }
 
 export function saveValue(
@@ -221,12 +187,17 @@ export function subscribeToDatasetItem(
   onItem: (item: WorldsKitItem | null) => void,
   onError: (error: Error) => void,
 ): WorldsKitSubscription {
-  return subscribeToDataset(
+  const subject = encodeIri(itemIri(worldId, id));
+  const dataset = encodeIri(datasetIri(worldId, datasetId));
+  const parent = encodeIri(itemIri(worldId, parentId));
+  return subscribeToQuery(
     dataSource,
-    worldId,
-    parentId,
-    datasetId,
-    (items) => onItem(items.find((item) => item.id === id) ?? null),
+    itemQuery(subject, dataset, parent),
+    (result) => {
+      const row = queryBindings(result)[0];
+      onItem(row ? { ...normalizeItem(row, worldId), id } : null);
+    },
     onError,
+    { worldId },
   );
 }
