@@ -5,8 +5,8 @@
   <br /><br />
   <em>React composition library for building item-oriented interfaces on Worlds.</em>
   <br /><br />
-  <a href="https://www.npmjs.com/package/@wazootech/worlds-kit"><img src="https://img.shields.io/npm/v/%40wazootech%2Fworlds-kit" alt="npm" /></a>
-  <a href="https://www.npmjs.com/package/@wazootech/worlds-kit"><img src="https://img.shields.io/npm/dm/%40wazootech%2Fworlds-kit" alt="npm downloads" /></a>
+  <a href="https://npmx.dev/package/@wazootech/worlds-kit"><img src="https://img.shields.io/npm/v/%40wazootech%2Fworlds-kit" alt="npm" /></a>
+  <a href="https://npmx.dev/package/@wazootech/worlds-kit"><img src="https://img.shields.io/npm/dm/%40wazootech%2Fworlds-kit" alt="npm downloads" /></a>
   <a href="https://github.com/wazootech/worlds-kit"><img src="https://img.shields.io/badge/GitHub-black?logo=github" alt="GitHub" /></a>
   <a href="https://deepwiki.com/wazootech/worlds-kit"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
 </p>
